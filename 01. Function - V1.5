@@ -1,0 +1,1502 @@
+REM ***** BASIC *****
+Option Explicit
+
+' Variables globales
+Dim oDialog As Object
+Dim oDoc As Object
+Dim oFootnotesAccess As Object
+Dim nCurrentIndex As Integer
+
+Sub OuvrirEditeurNotes()
+    ' Récupérer le document actif
+    oDoc = ThisComponent
+    
+    ' Vérifier qu'il y a des notes de bas de page
+    oFootnotesAccess = oDoc.getFootnotes()
+    
+    If oFootnotesAccess.getCount() = 0 Then
+        MsgBox "Aucune note de bas de page trouvée dans le document.", 48, "Information"
+        Exit Sub
+    End If
+    
+    ' Initialiser à la première note
+    nCurrentIndex = 0
+    
+    ' Créer et afficher la boîte de dialogue
+    CreerDialogue()
+End Sub
+
+Sub CreerDialogue()
+    Dim oDialogModel As Object
+    Dim oControlModel As Object
+    
+    oDialogModel = CreateUnoService("com.sun.star.awt.UnoControlDialogModel")
+    oDialogModel.Width = 700
+    oDialogModel.Height = 460
+    oDialogModel.Title = "Éditeur de notes de bas de page"
+    oDialogModel.PositionX = 100
+    oDialogModel.PositionY = 100
+    
+    Dim yPos As Integer
+    yPos = 10
+    
+    ' ===== BARRE D'OUTILS DE FORMATAGE =====
+    
+    ' Label Police
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblPolice"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 35
+    oControlModel.Height = 12
+    oControlModel.Label = "Police:"
+    oDialogModel.insertByName("lblPolice", oControlModel)
+    
+    ' Liste déroulante Police
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlComboBoxModel")
+    oControlModel.Name = "cboPolice"
+    oControlModel.PositionX = 48
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 100
+    oControlModel.Height = 14
+    oControlModel.Dropdown = True
+    Dim aPolices() As String
+    aPolices = Array("Liberation Serif", "Liberation Sans", "Arial", "Times New Roman", "Courier New", "Calibri", "Verdana")
+    oControlModel.StringItemList = aPolices
+    oDialogModel.insertByName("cboPolice", oControlModel)
+    
+    ' Label Taille
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblTaille"
+    oControlModel.PositionX = 155
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 30
+    oControlModel.Height = 12
+    oControlModel.Label = "Taille:"
+    oDialogModel.insertByName("lblTaille", oControlModel)
+    
+    ' Liste déroulante Taille
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlComboBoxModel")
+    oControlModel.Name = "cboTaille"
+    oControlModel.PositionX = 188
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 50
+    oControlModel.Height = 14
+    oControlModel.Dropdown = True
+    Dim aTailles() As String
+    aTailles = Array("8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24")
+    oControlModel.StringItemList = aTailles
+    oDialogModel.insertByName("cboTaille", oControlModel)
+    
+    yPos = yPos + 20
+    
+    ' Boutons de formatage - Ligne 1
+    ' Gras
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnGras"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "G"
+    oControlModel.FontWeight = 150
+    oDialogModel.insertByName("btnGras", oControlModel)
+    
+    ' Italique
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnItalique"
+    oControlModel.PositionX = 38
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "I"
+    oControlModel.FontSlant = 2
+    oDialogModel.insertByName("btnItalique", oControlModel)
+    
+    ' Souligné
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnSouligne"
+    oControlModel.PositionX = 66
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "S"
+    oDialogModel.insertByName("btnSouligne", oControlModel)
+    
+    ' Barré
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnBarre"
+    oControlModel.PositionX = 94
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "B"
+    oDialogModel.insertByName("btnBarre", oControlModel)
+    
+    ' Exposant
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnExposant"
+    oControlModel.PositionX = 122
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "x²"
+    oDialogModel.insertByName("btnExposant", oControlModel)
+    
+    ' Indice
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnIndice"
+    oControlModel.PositionX = 150
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "x₂"
+    oDialogModel.insertByName("btnIndice", oControlModel)
+    
+    ' Effacer formatage
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnEffacer"
+    oControlModel.PositionX = 178
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 60
+    oControlModel.Height = 20
+    oControlModel.Label = "Effacer fmt"
+    oDialogModel.insertByName("btnEffacer", oControlModel)
+    
+    yPos = yPos + 25
+    
+    ' Liste déroulante Couleur texte
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblCouleurTexte"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 50
+    oControlModel.Height = 12
+    oControlModel.Label = "Couleur texte:"
+    oDialogModel.insertByName("lblCouleurTexte", oControlModel)
+    
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlComboBoxModel")
+    oControlModel.Name = "cboCouleurTexte"
+    oControlModel.PositionX = 60
+    oControlModel.PositionY = yPos - 2
+    oControlModel.Width = 50
+    oControlModel.Height = 14
+    oControlModel.Dropdown = True
+    Dim aCouleurs() As String
+    aCouleurs = Array("Noir", "Blanc", "Rouge", "Bleu", "Vert", "Jaune", "Orange", "Violet", "Rose", "Marron", "Gris", "Gris clair", "Bleu ciel", "Bleu marine", "Vert foncé", "Vert clair", "Rouge foncé", "Bordeaux", "Turquoise", "Cyan", "Magenta", "Or", "Argent")
+    oControlModel.StringItemList = aCouleurs
+    oDialogModel.insertByName("cboCouleurTexte", oControlModel)
+    
+    ' Liste déroulante Couleur fond
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblCouleurFond"
+    oControlModel.PositionX = 120
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 50
+    oControlModel.Height = 12
+    oControlModel.Label = "Surlignage:"
+    oDialogModel.insertByName("lblCouleurFond", oControlModel)
+    
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlComboBoxModel")
+    oControlModel.Name = "cboCouleurFond"
+    oControlModel.PositionX = 170
+    oControlModel.PositionY = yPos - 2
+    oControlModel.Width = 50
+    oControlModel.Height = 14
+    oControlModel.Dropdown = True
+    Dim aCouleursFond() As String
+    aCouleursFond = Array("Aucun", "Jaune", "Vert clair", "Bleu clair", "Rose", "Orange", "Violet clair", "Gris clair")
+    oControlModel.StringItemList = aCouleursFond
+    oDialogModel.insertByName("cboCouleurFond", oControlModel)
+    
+    ' Alignement gauche
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnAlignGauche"
+    oControlModel.PositionX = 300
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "≡←"
+    oDialogModel.insertByName("btnAlignGauche", oControlModel)
+    
+    ' Alignement centre
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnAlignCentre"
+    oControlModel.PositionX = 330
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "≡↓"
+    oDialogModel.insertByName("btnAlignCentre", oControlModel)
+    
+    ' Alignement droite
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnAlignDroite"
+    oControlModel.PositionX = 360
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "≡→"
+    oDialogModel.insertByName("btnAlignDroite", oControlModel)
+    
+    ' Justifié
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnJustifie"
+    oControlModel.PositionX = 390
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 20
+    oControlModel.Label = "≡↔"
+    oDialogModel.insertByName("btnJustifie", oControlModel)
+    
+    yPos = yPos + 25
+    
+    ' ===== SÉLECTION DE ZONE DE FORMATAGE =====
+    
+    ' Case à cocher : Appliquer à toute la note
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkTouteNote"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 120
+    oControlModel.Height = 12
+    oControlModel.Label = "Toute la note"
+    oControlModel.State = 1
+    oDialogModel.insertByName("chkTouteNote", oControlModel)
+    
+    ' Label Position début
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblDebut"
+    oControlModel.PositionX = 135
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 40
+    oControlModel.Height = 12
+    oControlModel.Label = "Début:"
+    oDialogModel.insertByName("lblDebut", oControlModel)
+    
+    ' Champ Position début
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlNumericFieldModel")
+    oControlModel.Name = "numDebut"
+    oControlModel.PositionX = 178
+    oControlModel.PositionY = yPos - 2
+    oControlModel.Width = 40
+    oControlModel.Height = 14
+    oControlModel.Value = 0
+    oControlModel.ValueMin = 0
+    oControlModel.DecimalAccuracy = 0
+    oDialogModel.insertByName("numDebut", oControlModel)
+    
+    ' Label Position fin
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblFin"
+    oControlModel.PositionX = 223
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 25
+    oControlModel.Height = 12
+    oControlModel.Label = "Fin:"
+    oDialogModel.insertByName("lblFin", oControlModel)
+    
+    ' Champ Position fin
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlNumericFieldModel")
+    oControlModel.Name = "numFin"
+    oControlModel.PositionX = 251
+    oControlModel.PositionY = yPos - 2
+    oControlModel.Width = 40
+    oControlModel.Height = 14
+    oControlModel.Value = 0
+    oControlModel.ValueMin = 0
+    oControlModel.DecimalAccuracy = 0
+    oDialogModel.insertByName("numFin", oControlModel)
+    
+    yPos = yPos + 20
+    
+    ' ===== INFORMATIONS =====
+    
+    ' Label pour les informations
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblInfo"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 480
+    oControlModel.Height = 12
+    oControlModel.Label = ""
+    oDialogModel.insertByName("lblInfo", oControlModel)
+    
+    yPos = yPos + 15
+    
+    ' Label pour numéro de page
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblPage"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 480
+    oControlModel.Height = 12
+    oControlModel.Label = ""
+    oDialogModel.insertByName("lblPage", oControlModel)
+    
+    yPos = yPos + 15
+    
+    ' Label pour statistiques
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    oControlModel.Name = "lblStats"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 480
+    oControlModel.Height = 12
+    oControlModel.Label = ""
+    oDialogModel.insertByName("lblStats", oControlModel)
+    
+    yPos = yPos + 20
+    
+    ' ===== ZONE DE TEXTE =====
+    
+    ' Zone de texte pour éditer la note
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlEditModel")
+    oControlModel.Name = "txtNote"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 480
+    oControlModel.Height = 140
+    oControlModel.MultiLine = True
+    oControlModel.VScroll = True
+    oDialogModel.insertByName("txtNote", oControlModel)
+    
+    yPos = yPos + 145
+    
+    ' ===== BOUTONS DE NAVIGATION =====
+    
+    ' Bouton Précédent
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnPrecedent"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "< Précédent"
+    oDialogModel.insertByName("btnPrecedent", oControlModel)
+       
+    ' Bouton Suivant
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnSuivant"
+    oControlModel.PositionX = 100
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "Suivant >"
+    oDialogModel.insertByName("btnSuivant", oControlModel)
+    
+    ' Bouton Rafraîchir
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnRafraichir"
+    oControlModel.PositionX = 190
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "Rafraîchir"
+    oDialogModel.insertByName("btnRafraichir", oControlModel)
+    
+    ' Bouton Structure (NOUVEAU - à ajouter après le bouton Rafraîchir)
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnStructure"
+    oControlModel.PositionX = 280
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "Structure"
+    oDialogModel.insertByName("btnStructure", oControlModel)
+    
+    ' Bouton Rechercher/Remplacer
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnRecherche"
+    oControlModel.PositionX = 370
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "Rechercher"
+    oDialogModel.insertByName("btnRecherche", oControlModel)
+    
+    ' Bouton Appliquer
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnAppliquer"
+    oControlModel.PositionX = 460
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "Appliquer"
+    oDialogModel.insertByName("btnAppliquer", oControlModel)
+    
+    ' Bouton Fermer
+    oControlModel = oDialogModel.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnFermer"
+    oControlModel.PositionX = 550
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 80
+    oControlModel.Height = 20
+    oControlModel.Label = "Fermer"
+    oDialogModel.insertByName("btnFermer", oControlModel)
+    
+    ' Créer le dialogue
+    oDialog = CreateUnoService("com.sun.star.awt.UnoControlDialog")
+    oDialog.setModel(oDialogModel)
+    
+    ' Attacher les événements
+    AttacherEvenements()
+    
+    ' Afficher la première note
+    AfficherNote()
+    
+    ' Créer et afficher le dialogue
+    Dim oToolkit As Object
+    oToolkit = CreateUnoService("com.sun.star.awt.Toolkit")
+    oDialog.createPeer(oToolkit, Nothing)
+    oDialog.execute()
+End Sub
+
+Sub AttacherEvenements()
+    ' Navigation
+    oDialog.getControl("btnPrecedent").addActionListener(CreateUnoListener("BtnPrecedent_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnSuivant").addActionListener(CreateUnoListener("BtnSuivant_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnRafraichir").addActionListener(CreateUnoListener("BtnRafraichir_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnAppliquer").addActionListener(CreateUnoListener("BtnAppliquer_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnRecherche").addActionListener(CreateUnoListener("BtnRecherche_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnStructure").addActionListener(CreateUnoListener("BtnStructure_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnFermer").addActionListener(CreateUnoListener("BtnFermer_", "com.sun.star.awt.XActionListener"))
+    
+    ' Formatage
+    oDialog.getControl("btnGras").addActionListener(CreateUnoListener("BtnGras_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnItalique").addActionListener(CreateUnoListener("BtnItalique_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnSouligne").addActionListener(CreateUnoListener("BtnSouligne_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnBarre").addActionListener(CreateUnoListener("BtnBarre_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnExposant").addActionListener(CreateUnoListener("BtnExposant_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnIndice").addActionListener(CreateUnoListener("BtnIndice_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnEffacer").addActionListener(CreateUnoListener("BtnEffacer_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnAlignGauche").addActionListener(CreateUnoListener("BtnAlignGauche_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnAlignCentre").addActionListener(CreateUnoListener("BtnAlignCentre_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnAlignDroite").addActionListener(CreateUnoListener("BtnAlignDroite_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("btnJustifie").addActionListener(CreateUnoListener("BtnJustifie_", "com.sun.star.awt.XActionListener"))
+    
+    ' Police et taille
+    oDialog.getControl("cboPolice").addActionListener(CreateUnoListener("CboPolice_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("cboTaille").addActionListener(CreateUnoListener("CboTaille_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("cboCouleurTexte").addActionListener(CreateUnoListener("CboCouleurTexte_", "com.sun.star.awt.XActionListener"))
+    oDialog.getControl("cboCouleurFond").addActionListener(CreateUnoListener("CboCouleurFond_", "com.sun.star.awt.XActionListener"))
+End Sub
+
+Function ObtenirNoteActuelle() As Object
+    If nCurrentIndex >= 0 And nCurrentIndex < oDoc.getFootnotes().getCount() Then
+        ObtenirNoteActuelle = oDoc.getFootnotes().getByIndex(nCurrentIndex)
+    Else
+        ObtenirNoteActuelle = Nothing
+    End If
+End Function
+
+Sub AfficherNote()
+    Dim oNote As Object
+    oNote = ObtenirNoteActuelle()
+    
+    If IsNull(oNote) Or IsEmpty(oNote) Then Exit Sub
+    
+    ' Récupérer le texte de la note
+    Dim sTexte As String
+    sTexte = oNote.getString()
+    
+    ' Afficher dans la zone de texte
+    Dim oTxtNote As Object
+    oTxtNote = oDialog.getControl("txtNote")
+    oTxtNote.setText(sTexte)
+    
+    ' Mettre à jour les informations
+    oDialog.getControl("lblInfo").setText("Note " & (nCurrentIndex + 1) & " / " & oFootnotesAccess.getCount())
+    oDialog.getControl("lblPage").setText("Page : " & ObtenirNumeroPage(oNote))
+    
+    ' Calculer les statistiques
+    Dim nCaracteres As Integer
+    Dim nPhrases As Integer
+    nCaracteres = Len(sTexte)
+    nPhrases = CompterPhrases(sTexte)
+    
+    oDialog.getControl("lblStats").setText("Caractères : " & nCaracteres & " | Phrases : " & nPhrases)
+    
+    ' Mettre à jour les champs de position
+    oDialog.getControl("numFin").setValue(nCaracteres)
+    
+    ' Activer/désactiver les boutons
+    oDialog.getControl("btnPrecedent").setEnable(nCurrentIndex > 0)
+    oDialog.getControl("btnSuivant").setEnable(nCurrentIndex < oFootnotesAccess.getCount() - 1)
+End Sub
+
+Function ObtenirNumeroPage(oNote As Object) As String
+    On Error Resume Next
+    Dim oAnchor As Object
+    oAnchor = oNote.getAnchor()
+    
+    If Not IsNull(oAnchor) Then
+        Dim oViewCursor As Object
+        oViewCursor = oDoc.getCurrentController().getViewCursor()
+        oViewCursor.gotoRange(oAnchor, False)
+        ObtenirNumeroPage = oViewCursor.getPage()
+    Else
+        ObtenirNumeroPage = "?"
+    End If
+End Function
+
+Function CompterPhrases(sTexte As String) As Integer
+    Dim nCount As Integer
+    Dim i As Integer
+    nCount = 0
+    
+    For i = 1 To Len(sTexte)
+        Dim c As String
+        c = Mid(sTexte, i, 1)
+        If c = "." Or c = "!" Or c = "?" Then
+            nCount = nCount + 1
+        End If
+    Next i
+    
+    If nCount = 0 And Len(Trim(sTexte)) > 0 Then
+        nCount = 1
+    End If
+    
+    CompterPhrases = nCount
+End Function
+
+' ===== GESTION DES ÉVÉNEMENTS =====
+
+Sub BtnPrecedent_actionPerformed(oEvent As Object)
+    If nCurrentIndex > 0 Then
+        nCurrentIndex = nCurrentIndex - 1
+        AfficherNote()
+    End If
+End Sub
+
+Sub BtnSuivant_actionPerformed(oEvent As Object)
+    If nCurrentIndex < oFootnotesAccess.getCount() - 1 Then
+        nCurrentIndex = nCurrentIndex + 1
+        AfficherNote()
+    End If
+End Sub
+
+Sub BtnRafraichir_actionPerformed(oEvent As Object)
+    AfficherNote()
+End Sub
+
+Sub BtnAppliquer_actionPerformed(oEvent As Object)
+    Dim oNote As Object
+    oNote = ObtenirNoteActuelle()
+    
+    If IsNull(oNote) Or IsEmpty(oNote) Then Exit Sub
+    
+    Dim oTxtNote As Object
+    oTxtNote = oDialog.getControl("txtNote")
+    
+    Dim sNouveauTexte As String
+    sNouveauTexte = oTxtNote.getText()
+    
+    oNote.setString(sNouveauTexte)
+    
+    AfficherNote()
+    
+    MsgBox "Note modifiée avec succès !", 64, "Confirmation"
+End Sub
+
+Sub BtnRecherche_actionPerformed(oEvent As Object)
+    OuvrirDialogueRecherche()
+End Sub
+
+Sub BtnStructure_actionPerformed(oEvent As Object)
+    OuvrirDialogueStructure()
+End Sub
+
+Sub BtnFermer_actionPerformed(oEvent As Object)
+    oDialog.endExecute()
+End Sub
+
+' ===== FONCTIONS DE FORMATAGE =====
+
+Sub AppliquerFormatage(sPropriete As String, vValeur As Variant)
+    Dim oNote As Object
+    oNote = ObtenirNoteActuelle()
+    
+    If IsNull(oNote) Or IsEmpty(oNote) Then Exit Sub
+    
+    Dim oChkTouteNote As Object
+    oChkTouteNote = oDialog.getControl("chkTouteNote")
+    
+    Dim oCursor As Object
+    oCursor = oNote.getText().createTextCursor()
+    
+    If oChkTouteNote.getState() = 1 Then
+        ' Appliquer à toute la note
+        oCursor.gotoStart(False)
+        oCursor.gotoEnd(True)
+    Else
+        ' Appliquer à une sélection spécifique
+        Dim nDebut As Integer
+        Dim nFin As Integer
+        nDebut = oDialog.getControl("numDebut").getValue()
+        nFin = oDialog.getControl("numFin").getValue()
+        
+        Dim sTexte As String
+        sTexte = oNote.getString()
+        
+        If nDebut < 0 Or nFin <= nDebut Or nFin > Len(sTexte) Then
+            MsgBox "Positions invalides. Début doit être < Fin et Fin <= " & Len(sTexte), 48, "Erreur"
+            Exit Sub
+        End If
+        
+		oCursor.gotoStart(False)
+        If nDebut > 0 Then
+            oCursor.goRight(nDebut, False)
+        End If
+        oCursor.goRight(nFin - nDebut, True)
+    End If
+    
+    ' Appliquer la propriété
+    Select Case sPropriete
+        Case "CharWeight"
+            If oCursor.CharWeight = 150 Then
+                oCursor.CharWeight = 100
+            Else
+                oCursor.CharWeight = 150
+            End If
+        Case "CharPosture"
+            If oCursor.CharPosture = 2 Then
+                oCursor.CharPosture = 0
+            Else
+                oCursor.CharPosture = 2
+            End If
+        Case "CharUnderline"
+            If oCursor.CharUnderline = 1 Then
+                oCursor.CharUnderline = 0
+            Else
+                oCursor.CharUnderline = 1
+            End If
+        Case "CharStrikeout"
+            If oCursor.CharStrikeout = 1 Then
+                oCursor.CharStrikeout = 0
+            Else
+                oCursor.CharStrikeout = 1
+            End If
+        Case "CharEscapement"
+            If vValeur = "exposant" Then
+                If oCursor.CharEscapement = 33 Then
+                    oCursor.CharEscapement = 0
+                    oCursor.CharEscapementHeight = 100
+                Else
+                    oCursor.CharEscapement = 33
+                    oCursor.CharEscapementHeight = 58
+                End If
+            ElseIf vValeur = "indice" Then
+                If oCursor.CharEscapement = -33 Then
+                    oCursor.CharEscapement = 0
+                    oCursor.CharEscapementHeight = 100
+                Else
+                    oCursor.CharEscapement = -33
+                    oCursor.CharEscapementHeight = 58
+                End If
+            End If
+        Case "CharColor"
+            oCursor.CharColor = vValeur
+        Case "CharBackColor"
+            oCursor.CharBackColor = vValeur
+        Case "ParaAdjust"
+            oCursor.ParaAdjust = vValeur
+        Case "CharFontName"
+            oCursor.CharFontName = vValeur
+        Case "CharHeight"
+            oCursor.CharHeight = vValeur
+        Case "Effacer"
+            oCursor.setPropertyToDefault("CharWeight")
+            oCursor.setPropertyToDefault("CharPosture")
+            oCursor.setPropertyToDefault("CharUnderline")
+            
+            oCursor.setPropertyToDefault("CharStrikeout")
+            oCursor.setPropertyToDefault("CharEscapement")
+            oCursor.setPropertyToDefault("CharEscapementHeight")
+            oCursor.setPropertyToDefault("CharColor")
+            oCursor.setPropertyToDefault("CharBackColor")
+            oCursor.setPropertyToDefault("CharFontName")
+            oCursor.setPropertyToDefault("CharHeight")
+    End Select
+    
+    ' Rafraîchir l'affichage - ne pas recharger le texte pour conserver le formatage partiel
+    ' (Optionnel : on pourrait mettre à jour juste les stats)
+End Sub
+
+
+Sub BtnGras_actionPerformed(oEvent As Object)
+    AppliquerFormatage("CharWeight", 0)
+End Sub
+
+Sub BtnItalique_actionPerformed(oEvent As Object)
+    AppliquerFormatage("CharPosture", 0)
+End Sub
+
+Sub BtnSouligne_actionPerformed(oEvent As Object)
+    AppliquerFormatage("CharUnderline", 0)
+End Sub
+
+Sub BtnBarre_actionPerformed(oEvent As Object)
+    AppliquerFormatage("CharStrikeout", 0)
+End Sub
+
+Sub BtnExposant_actionPerformed(oEvent As Object)
+    AppliquerFormatage("CharEscapement", "exposant")
+End Sub
+
+Sub BtnIndice_actionPerformed(oEvent As Object)
+    AppliquerFormatage("CharEscapement", "indice")
+End Sub
+
+Sub BtnEffacer_actionPerformed(oEvent As Object)
+    AppliquerFormatage("Effacer", 0)
+End Sub
+    
+Sub BtnAlignGauche_actionPerformed(oEvent As Object)
+    AppliquerFormatage("ParaAdjust", 0)
+End Sub
+
+Sub BtnAlignCentre_actionPerformed(oEvent As Object)
+    AppliquerFormatage("ParaAdjust", 3)
+End Sub
+
+Sub BtnAlignDroite_actionPerformed(oEvent As Object)
+    AppliquerFormatage("ParaAdjust", 1)
+End Sub
+
+Sub BtnJustifie_actionPerformed(oEvent As Object)
+    AppliquerFormatage("ParaAdjust", 2)
+End Sub
+
+Sub CboPolice_actionPerformed(oEvent As Object)
+    On Error Resume Next
+    If IsNull(oDialog) Or IsEmpty(oDialog) Then Exit Sub
+    
+    Dim oCboPolice As Object
+    oCboPolice = oDialog.getControl("cboPolice")
+    
+    If IsNull(oCboPolice) Or IsEmpty(oCboPolice) Then Exit Sub
+    
+    Dim sPolice As String
+    sPolice = oCboPolice.getText()
+    
+    If Len(sPolice) > 0 Then
+        AppliquerFormatage("CharFontName", sPolice)
+    End If
+End Sub
+
+Sub CboTaille_actionPerformed(oEvent As Object)
+    On Error Resume Next
+    If IsNull(oDialog) Or IsEmpty(oDialog) Then Exit Sub
+    
+    Dim oCboTaille As Object
+    oCboTaille = oDialog.getControl("cboTaille")
+    
+    If IsNull(oCboTaille) Or IsEmpty(oCboTaille) Then Exit Sub
+    
+    Dim sTaille As String
+    sTaille = oCboTaille.getText()
+    
+    If Len(sTaille) > 0 And IsNumeric(sTaille) Then
+        AppliquerFormatage("CharHeight", CDbl(sTaille))
+    End If
+End Sub
+
+' ===== DIALOGUE STRUCTURE DES NOTES =====
+
+Sub OuvrirDialogueStructure()
+    Dim oDialogModelStruct As Object
+    Dim oControlModel As Object
+    
+    oDialogModelStruct = CreateUnoService("com.sun.star.awt.UnoControlDialogModel")
+    oDialogModelStruct.Width = 550
+    oDialogModelStruct.Height = 550
+    oDialogModelStruct.Title = "Structure des notes de bas de page"
+    oDialogModelStruct.PositionX = 120
+    oDialogModelStruct.PositionY = 50
+    
+    Dim yPos As Integer
+    yPos = 10
+    
+    ' ===== CASE TOUT COCHER =====
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkToutCocher"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 120
+    oControlModel.Height = 14
+    oControlModel.Label = "Tout cocher"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkToutCocher", oControlModel)
+    
+    yPos = yPos + 25
+    
+    ' ===== INFORMATIONS DE BASE =====
+    
+    ' Mot d'ancrage
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkMotAncrage"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Mot d'ancrage"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkMotAncrage", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Pluriel
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkPluriel"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Pluriel"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkPluriel", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Catégorie grammaticale
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkCategorie"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Catégorie grammaticale"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkCategorie", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Prononciation API
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkPrononciation"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Prononciation API"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkPrononciation", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' ===== DÉFINITIONS ET RELATIONS =====
+    
+    ' Définition
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkDefinition"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Définition"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkDefinition", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Synonymes
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkSynonymes"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Synonymes"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkSynonymes", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Antonymes
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkAntonynes"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Antonymes"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkAntonynes", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Étymologie
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkEtymologie"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Étymologie"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkEtymologie", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' ===== COLONNE 2 =====
+    
+    yPos = 35
+    Dim xPos2 As Integer
+    xPos2 = 170
+    
+    ' Dicton
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkDicton"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Dicton/Expression"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkDicton", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Traduction
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkTraduction"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Traduction"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkTraduction", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Phrase
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkPhrase"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Phrase (contexte)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkPhrase", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Registre de langue
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkRegistre"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Registre de langue"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkRegistre", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Domaine/Thématique
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkDomaine"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Domaine/Thématique"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkDomaine", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Variations dialectales
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkDialecte"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Variations dialectales"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkDialecte", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Variantes orthographiques
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkVariantes"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Variantes orthographiques"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkVariantes", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Usage
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkUsage"
+    oControlModel.PositionX = xPos2
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 150
+    oControlModel.Height = 12
+    oControlModel.Label = "Usage (fréquence)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkUsage", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' ===== COLONNE 3 (RÉFÉRENCES) =====
+    
+    yPos = 35
+    Dim xPos3 As Integer
+    xPos3 = 330
+    
+    ' Source (titre)
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkSource"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Source (titre)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkSource", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Auteur (source)
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkAuteurSource"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Auteur (source)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkAuteurSource", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Page (source)
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkPageSource"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Page (source)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkPageSource", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' URL
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkURL"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "URL"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkURL", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Nom du fichier
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkFichier"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Nom du fichier"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkFichier", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Page (document)
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkPageDoc"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Page (document)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkPageDoc", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Auteur (fichier)
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkAuteurFichier"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Auteur (fichier)"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkAuteurFichier", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Date
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkDate"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Date"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkDate", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Remarques
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkRemarques"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Remarques"
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkRemarques", oControlModel)
+    
+    yPos = yPos + 18
+    
+    ' Références bibliographiques
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
+    oControlModel.Name = "chkBiblio"
+    oControlModel.PositionX = xPos3
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 160
+    oControlModel.Height = 12
+    oControlModel.Label = "Références biblio."
+    oControlModel.State = 0
+    oDialogModelStruct.insertByName("chkBiblio", oControlModel)
+    
+    ' ===== BOUTONS =====
+    
+    yPos = 300
+    
+    ' Bouton Insérer structure
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnInsererStructure"
+    oControlModel.PositionX = 10
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 120
+    oControlModel.Height = 25
+    oControlModel.Label = "Insérer structure"
+    oDialogModelStruct.insertByName("btnInsererStructure", oControlModel)
+    
+    ' Bouton Fermer
+    oControlModel = oDialogModelStruct.createInstance("com.sun.star.awt.UnoControlButtonModel")
+    oControlModel.Name = "btnStructFermer"
+    oControlModel.PositionX = 370
+    oControlModel.PositionY = yPos
+    oControlModel.Width = 120
+    oControlModel.Height = 25
+    oControlModel.Label = "Fermer"
+    oDialogModelStruct.insertByName("btnStructFermer", oControlModel)
+    
+    ' Créer le dialogue
+    Dim oDialogStruct As Object
+    oDialogStruct = CreateUnoService("com.sun.star.awt.UnoControlDialog")
+    oDialogStruct.setModel(oDialogModelStruct)
+    
+    ' Attacher les événements
+    oDialogStruct.getControl("chkToutCocher").addItemListener(CreateUnoListener("ChkToutCocher_", "com.sun.star.awt.XItemListener"))
+    oDialogStruct.getControl("btnInsererStructure").addActionListener(CreateUnoListener("BtnInsererStructure_", "com.sun.star.awt.XActionListener"))
+    oDialogStruct.getControl("btnStructFermer").addActionListener(CreateUnoListener("BtnStructFermer_", "com.sun.star.awt.XActionListener"))
+    
+    ' Afficher le dialogue
+    Dim oToolkit As Object
+    oToolkit = CreateUnoService("com.sun.star.awt.Toolkit")
+    oDialogStruct.createPeer(oToolkit, Nothing)
+    oDialogStruct.execute()
+End Sub
+
+' ===== ÉVÉNEMENTS STRUCTURE =====
+
+' Variable globale pour stocker le dialogue Structure
+Dim oDialogStruct As Object
+
+Sub ChkToutCocher_itemStateChanged(oEvent As Object)
+    ' Récupérer l'état de la case "Tout cocher"
+    Dim nEtat As Integer
+    nEtat = oEvent.Source.getState()
+    
+    ' Appliquer à toutes les cases
+    Dim aCheckboxes() As String
+    aCheckboxes = Array("chkMotAncrage", "chkPluriel", "chkCategorie", "chkPrononciation", _
+                        "chkDefinition", "chkSynonymes", "chkAntonynes", "chkEtymologie", _
+                        "chkDicton", "chkTraduction", "chkPhrase", "chkRegistre", _
+                        "chkDomaine", "chkDialecte", "chkVariantes", "chkUsage", _
+                        "chkSource", "chkAuteurSource", "chkPageSource", "chkURL", _
+                        "chkFichier", "chkPageDoc", "chkAuteurFichier", "chkDate", _
+                        "chkRemarques", "chkBiblio")
+    
+    Dim i As Integer
+    For i = LBound(aCheckboxes) To UBound(aCheckboxes)
+        oEvent.Source.getContext().getControl(aCheckboxes(i)).setState(nEtat)
+    Next i
+End Sub
+
+Sub BtnInsererStructure_actionPerformed(oEvent As Object)
+    ' Récupérer le dialogue
+    Dim oDlg As Object
+    oDlg = oEvent.Source.getContext()
+    
+    ' Construire la structure avec les balises XML
+    Dim sStructure As String
+    sStructure = ""
+    
+    ' Mot d'ancrage
+    If oDlg.getControl("chkMotAncrage").getState() = 1 Then
+        sStructure = sStructure & "<MOT></MOT>" & Chr(10)
+    End If
+    
+    ' Pluriel
+    If oDlg.getControl("chkPluriel").getState() = 1 Then
+        sStructure = sStructure & "-" & Chr(10)
+    End If
+    
+    ' Catégorie grammaticale
+    If oDlg.getControl("chkCategorie").getState() = 1 Then
+        sStructure = sStructure & "()" & Chr(10)
+    End If
+    
+    ' Prononciation API
+    If oDlg.getControl("chkPrononciation").getState() = 1 Then
+        sStructure = sStructure & "[]" & Chr(10)
+    End If
+    
+    ' Définition
+    If oDlg.getControl("chkDefinition").getState() = 1 Then
+        sStructure = sStructure & "<DEF></DEF>" & Chr(10)
+    End If
+    
+    ' Synonymes
+    If oDlg.getControl("chkSynonymes").getState() = 1 Then
+        sStructure = sStructure & "Sin: ." & Chr(10)
+    End If
+    
+    ' Antonymes
+    If oDlg.getControl("chkAntonynes").getState() = 1 Then
+        sStructure = sStructure & "Ant: ." & Chr(10)
+    End If
+    
+    ' Étymologie
+    If oDlg.getControl("chkEtymologie").getState() = 1 Then
+        sStructure = sStructure & "Etim: ." & Chr(10)
+    End If
+    
+    ' Dicton
+    If oDlg.getControl("chkDicton").getState() = 1 Then
+        sStructure = sStructure & "TL: ." & Chr(10)
+    End If
+    
+    ' Traduction
+    If oDlg.getControl("chkTraduction").getState() = 1 Then
+        sStructure = sStructure & "T: ." & Chr(10)
+    End If
+    
+    ' Phrase
+    If oDlg.getControl("chkPhrase").getState() = 1 Then
+        sStructure = sStructure & "F: ." & Chr(10)
+    End If
+    
+    ' Registre de langue
+    If oDlg.getControl("chkRegistre").getState() = 1 Then
+        sStructure = sStructure & "LY: ." & Chr(10)
+    End If
+    
+    ' Domaine
+    If oDlg.getControl("chkDomaine").getState() = 1 Then
+        sStructure = sStructure & "Dom: ." & Chr(10)
+    End If
+    
+    ' Variations dialectales
+    If oDlg.getControl("chkDialecte").getState() = 1 Then
+        sStructure = sStructure & "Rann.: ." & Chr(10)
+    End If
+    
+    ' Variantes orthographiques
+    If oDlg.getControl("chkVariantes").getState() = 1 Then
+        sStructure = sStructure & "Var: ." & Chr(10)
+    End If
+    
+    ' Usage
+    If oDlg.getControl("chkUsage").getState() = 1 Then
+        sStructure = sStructure & "Imp: ." & Chr(10)
+    End If
+    
+    ' Source (titre)
+    If oDlg.getControl("chkSource").getState() = 1 Then
+        sStructure = sStructure & "M: " & Chr(10)
+    End If
+    
+    ' Auteur (source)
+    If oDlg.getControl("chkAuteurSource").getState() = 1 Then
+        sStructure = sStructure & "Aozer: ." & Chr(10)
+    End If
+    
+    ' Page (source)
+    If oDlg.getControl("chkPageSource").getState() = 1 Then
+        sStructure = sStructure & "P: " & Chr(10)
+    End If
+    
+    ' URL
+    If oDlg.getControl("chkURL").getState() = 1 Then
+        sStructure = sStructure & "URL: ." & Chr(10)
+    End If
+    
+    ' Nom du fichier
+    If oDlg.getControl("chkFichier").getState() = 1 Then
+        sStructure = sStructure & "Restr: ." & Chr(10)
+    End If
+    
+    ' Page (document)
+    If oDlg.getControl("chkPageDoc").getState() = 1 Then
+        sStructure = sStructure & "Paj. restr: ." & Chr(10)
+    End If
+    
+    ' Auteur (fichier)
+    If oDlg.getControl("chkAuteurFichier").getState() = 1 Then
+        sStructure = sStructure & "Aozer restr: ." & Chr(10)
+    End If
+    
+    ' Date
+    If oDlg.getControl("chkDate").getState() = 1 Then
+        sStructure = sStructure & "D; ." & Chr(10)
+    End If
+    
+    ' Remarques
+    If oDlg.getControl("chkRemarques").getState() = 1 Then
+        sStructure = sStructure & "Evezh: ." & Chr(10)
+    End If
+    
+    ' Références bibliographiques
+    If oDlg.getControl("chkBiblio").getState() = 1 Then
+        sStructure = sStructure & "Levrlenn: ." & Chr(10)
+    End If
+    
+    ' Vérifier qu'au moins un champ est coché
+    If Len(sStructure) = 0 Then
+        MsgBox "Veuillez cocher au moins un champ.", 48, "Information"
+        Exit Sub
+    End If
+    
+    ' Insérer la structure à la fin de la note actuelle
+    Dim oNote As Object
+    oNote = ObtenirNoteActuelle()
+    
+    If IsNull(oNote) Or IsEmpty(oNote) Then
+        MsgBox "Aucune note sélectionnée.", 48, "Erreur"
+        Exit Sub
+    End If
+    
+    Dim sTexteActuel As String
+    sTexteActuel = oNote.getString()
+    
+    ' Ajouter la structure à la fin
+    Dim sNouveauTexte As String
+    If Len(sTexteActuel) > 0 Then
+        sNouveauTexte = sTexteActuel & Chr(10) & Chr(10) & sStructure
+    Else
+        sNouveauTexte = sStructure
+    End If
+    
+    oNote.setString(sNouveauTexte)
+    
+    ' Rafraîchir l'affichage dans l'éditeur principal
+    AfficherNote()
+    
+    MsgBox "Structure insérée avec succès !", 64, "Confirmation"
+    
+    ' Fermer le dialogue Structure
+    oDlg.endDialog(0)
+End Sub
+
+Sub BtnStructFermer_actionPerformed(oEvent As Object)
+    oEvent.Source.getContext().endDialog(0)
+End Sub
+
+Sub CboCouleurTexte_actionPerformed(oEvent As Object)
+    On Error Resume Next
+    If IsNull(oDialog) Or IsEmpty(oDialog) Then Exit Sub
+    
+    Dim oCboCouleur As Object
+    oCboCouleur = oDialog.getControl("cboCouleurTexte")
+    
+    If IsNull(oCboCouleur) Or IsEmpty(oCboCouleur) Then Exit Sub
+    
+    Dim sCouleur As String
+    sCouleur = oCboCouleur.getText()
+    
+    Dim nCouleur As Long
+    Select Case LCase(sCouleur)
+        Case "noir": nCouleur = 0
+        Case "blanc": nCouleur = 16777215
+        Case "rouge": nCouleur = 16711680
+        Case "bleu": nCouleur = 255
+        Case "vert": nCouleur = 32768
+        Case "jaune": nCouleur = 16776960
+        Case "orange": nCouleur = 16744448
+        Case "violet": nCouleur = 8388736
+        Case "rose": nCouleur = 16761035
+        Case "marron": nCouleur = 9127187
+        Case "gris": nCouleur = 8421504
+        Case "gris clair": nCouleur = 12632256
+        Case "bleu ciel": nCouleur = 8900331
+        Case "bleu marine": nCouleur = 128
+        Case "vert foncé": nCouleur = 25600
+        Case "vert clair": nCouleur = 9498256
+        Case "rouge foncé": nCouleur = 8388608
+        Case "bordeaux": nCouleur = 8388608
+        Case "turquoise": nCouleur = 65535
+        Case "cyan": nCouleur = 65535
+        Case "magenta": nCouleur = 16711935
+        Case "or": nCouleur = 16766720
+        Case "argent": nCouleur = 12632256
+        Case Else: Exit Sub
+    End Select
+    
+    AppliquerFormatage("CharColor", nCouleur)
+End Sub
+
+Sub CboCouleurFond_actionPerformed(oEvent As Object)
+    On Error Resume Next
+    If IsNull(oDialog) Or IsEmpty(oDialog) Then Exit Sub
+    
+    Dim oCboCouleur As Object
+    oCboCouleur = oDialog.getControl("cboCouleurFond")
+    
+    If IsNull(oCboCouleur) Or IsEmpty(oCboCouleur) Then Exit Sub
+    
+    Dim sCouleur As String
+    sCouleur = oCboCouleur.getText()
+    
+    Dim nCouleur As Long
+    Select Case LCase(sCouleur)
+        Case "aucun": nCouleur = -1
+        Case "jaune": nCouleur = 16776960
+        Case "vert clair": nCouleur = 9498256
+        Case "bleu clair": nCouleur = 10092543
+        Case "rose": nCouleur = 16761035
+        Case "orange": nCouleur = 16744448
+        Case "violet clair": nCouleur = 13434879
+        Case "gris clair": nCouleur = 12632256
+        Case Else: Exit Sub
+    End Select
+    
+    AppliquerFormatage("CharBackColor", nCouleur)
+End Sub
